@@ -40,16 +40,58 @@ export type ProductsResponse = {
   limit: number;
 };
 
+export type Category = {
+  slug: string;
+  name: string;
+};
+
 export const PAGE_SIZE = 12;
 
-export async function getProducts(page = 1): Promise<ProductsResponse> {
+export type ProductQuery = {
+  page?: number;
+  q?: string;
+  category?: string;
+};
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`);
+  if (!res.ok) throw new Error(`DummyJSON request failed: ${path} (${res.status})`);
+  return res.json();
+}
+
+/**
+ * Lists products with optional text search and category filter.
+ * DummyJSON can't combine search with a category, so when a search term is
+ * given we fetch every match and filter + paginate here.
+ */
+export async function getProducts({ page = 1, q = "", category = "" }: ProductQuery = {}): Promise<ProductsResponse> {
   "use cache";
   cacheLife("hours");
 
   const skip = (page - 1) * PAGE_SIZE;
-  const res = await fetch(`${BASE_URL}/products?limit=${PAGE_SIZE}&skip=${skip}`);
-  if (!res.ok) throw new Error(`Failed to fetch products (${res.status})`);
-  return res.json();
+  const term = q.trim();
+
+  if (term) {
+    const all = await fetchJson<ProductsResponse>(`/products/search?q=${encodeURIComponent(term)}&limit=0`);
+    const matches = category ? all.products.filter((p) => p.category === category) : all.products;
+    return {
+      products: matches.slice(skip, skip + PAGE_SIZE),
+      total: matches.length,
+      skip,
+      limit: PAGE_SIZE,
+    };
+  }
+
+  const base = category ? `/products/category/${encodeURIComponent(category)}` : "/products";
+  return fetchJson<ProductsResponse>(`${base}?limit=${PAGE_SIZE}&skip=${skip}`);
+}
+
+export async function getCategories(): Promise<Category[]> {
+  "use cache";
+  cacheLife("days");
+
+  const categories = await fetchJson<(Category & { url: string })[]>("/products/categories");
+  return categories.map(({ slug, name }) => ({ slug, name }));
 }
 
 export async function getProduct(id: string): Promise<Product | null> {
@@ -62,10 +104,4 @@ export async function getProduct(id: string): Promise<Product | null> {
   return res.json();
 }
 
-export function finalPrice(product: Pick<Product, "price" | "discountPercentage">) {
-  return product.price * (1 - product.discountPercentage / 100);
-}
-
-export function formatPrice(value: number) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
-}
+export { finalPrice, formatPrice } from "@/lib/format";

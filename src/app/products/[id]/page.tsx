@@ -13,7 +13,7 @@ import { finalPrice, formatPrice, getProduct, getProducts } from "@/lib/api";
 
 // Prerender the first page of products at build time; any other id renders on first request.
 export async function generateStaticParams() {
-  const { products } = await getProducts(1);
+  const { products } = await getProducts();
   return products.map((p) => ({ id: String(p.id) }));
 }
 
@@ -71,7 +71,15 @@ export default async function ProductDetailsPage({ params }: PageProps<"/product
             <span className="text-muted-foreground">· {product.stock} left in stock</span>
           </p>
 
-          <AddToCartButton stock={product.stock} />
+          <AddToCartButton
+            product={{
+              id: product.id,
+              title: product.title,
+              price: Number(finalPrice(product).toFixed(2)),
+              thumbnail: product.thumbnail,
+              stock: product.stock,
+            }}
+          />
 
           <Separator />
 

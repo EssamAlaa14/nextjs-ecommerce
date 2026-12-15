@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
+import { CartLink } from "@/components/cart-link";
 
 export function SiteHeader() {
   return (
@@ -9,10 +10,11 @@ export function SiteHeader() {
           <ShoppingBag className="size-5" />
           ShopNext
         </Link>
-        <nav className="text-sm text-muted-foreground">
+        <nav className="flex items-center gap-6 text-sm text-muted-foreground">
           <Link href="/products" className="hover:text-foreground">
             Products
           </Link>
+          <CartLink />
         </nav>
       </div>
     </header>
